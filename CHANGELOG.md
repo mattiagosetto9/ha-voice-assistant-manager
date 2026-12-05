@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.12] - 2026-12-05
+
+### Fixed
+
+- **Alexa device names include the device name**: Home Assistant names Alexa endpoints after the entity's first voice alias, which defaults to the full computed name (e.g. `Soggiorno 2PM Pranzo` instead of `Pranzo`), so voice commands using the displayed name failed. The generated Alexa YAML now sets `entity_config.name` to the name shown in Home Assistant for every exposed entity whose computed name differs. Voice aliases set in Home Assistant and aliases set in Voice Assistant Manager still take precedence
+
 ## [1.2.11] - 2026-11-30
 
 ### Fixed

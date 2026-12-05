@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 import yaml
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import intent
 
 from .const import (
     ALEXA_YAML_PATH,
@@ -237,6 +238,35 @@ class YAMLGenerator:
             sort_keys=False,
         )
 
+    def _get_alexa_display_names(self) -> dict[str, str]:
+        get_aliases = getattr(intent, "async_get_entity_aliases", None)
+        if get_aliases is None:
+            return {}
+
+        ent_reg = er.async_get(self.hass)
+        non_exposed = set(self._get_non_exposed_entities(ASSISTANT_ALEXA))
+        names: dict[str, str] = {}
+
+        for entry in ent_reg.entities.values():
+            if entry.disabled or entry.entity_id in non_exposed:
+                continue
+            if entry.aliases and isinstance(next(iter(entry.aliases)), str):
+                continue
+            state = self.hass.states.get(entry.entity_id)
+            if state is None:
+                continue
+            displayed = state.name.strip()
+            try:
+                computed = get_aliases(
+                    self.hass, entry, state=state, allow_empty=False
+                )[0]
+            except (TypeError, IndexError):
+                continue
+            if displayed and displayed != computed:
+                names[entry.entity_id] = displayed
+
+        return names
+
     def generate_google_yaml(self) -> tuple[str, list[str]]:
         """Generate Google Assistant YAML configuration.
 
@@ -422,12 +452,13 @@ class YAMLGenerator:
                 smart_home["filter"] = filter_dict
 
         # Add entity_config for aliases
-        aliases = self._get_effective_aliases(ASSISTANT_ALEXA)
+        user_aliases = self._get_effective_aliases(ASSISTANT_ALEXA)
+        aliases = self._get_alexa_display_names()
+        aliases.update({k: v for k, v in user_aliases.items() if v})
         if aliases:
             smart_home["entity_config"] = {}
             for entity_id, alias in sorted(aliases.items()):
-                if alias:
-                    smart_home["entity_config"][entity_id] = {"name": alias}
+                smart_home["entity_config"][entity_id] = {"name": alias}
 
         # Generate YAML
         yaml_output = self._dict_to_yaml_with_secrets(config)
